@@ -1,0 +1,47 @@
+name: Publicar web
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Generar y comprobar páginas y enlaces
+        env:
+          NOMBRE: ${{ vars.RESPONSABLE }}
+          EMAIL: ${{ vars.CORREO_SOPORTE }}
+          FECHA: ${{ vars.FECHA_POLITICA }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          datos = {"nombre":os.environ["NOMBRE"], "correo":os.environ["EMAIL"], "fecha":os.environ["FECHA"]}
+          pathlib.Path("datos.json").write_text(json.dumps(datos), encoding="utf-8")
+          PY
+          python3 preparar.py
+          python3 preparar.py --comprobar
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: publicar/
+  publicar:
+    needs: generar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
